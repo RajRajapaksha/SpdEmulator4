@@ -1,0 +1,44 @@
+name: Build SPD Emulator (Windows)
+
+on:
+  push:
+    branches: [ main, develop ]
+  pull_request:
+    branches: [ main ]
+  workflow_dispatch:
+
+jobs:
+  build-windows:
+    runs-on: windows-2022
+    strategy:
+      matrix:
+        config: [Release, Debug]
+    steps:
+    - uses: actions/checkout@v4
+      with:
+        submodules: recursive
+
+    # 1. පියවර: මුලින්ම ASIO SDK එක Download කරගැනීම
+    - name: Download ASIO SDK
+      run: |
+        curl -L -o asio_sdk.zip https://github.com/steinbergmedia/asiosdk/archive/refs/heads/master.zip
+        7z x asio_sdk.zip -oASIO_SDK
+        move ASIO_SDK\asiosdk-* ASIO_SDK\common
+      shell: cmd
+
+    # 2. පියවර: ඉන්පසුව CMake Configure කිරීම
+    - name: Configure CMake
+      run: |
+        cmake -B build -DCMAKE_BUILD_TYPE=${{ matrix.config }} -DASIO_SDK_DIR="${{ github.workspace }}/ASIO_SDK"
+      shell: cmd
+
+    # 3. පියවර: Build කිරීම
+    - name: Build
+      run: cmake --build build --config ${{ matrix.config }} --parallel
+
+    # Upload artifacts (executable)
+    - name: Upload Release EXE
+      uses: actions/upload-artifact@v4
+      with:
+        name: SpdEmulator-${{ matrix.config }}-x64
+        path: build/${{ matrix.config }}/SpdEmulator.exe
